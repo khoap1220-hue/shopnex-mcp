@@ -1,0 +1,45 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.khoap1220-hue/shopnex-mcp",
+  "title": "ShopNex E-Commerce Admin MCP Server",
+  "description": "Manage ShopNex products, inventory, orders, customers, and analytics via the Admin API.",
+  "version": "0.1.0",
+  "websiteUrl": "https://khoaphan.dev/services/?ref=mcp-registry-shopnex",
+  "repository": {
+    "url": "https://github.com/khoap1220-hue/shopnex-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/khoap1220-hue/shopnex-mcp/releases/download/v0.1.0/shopnex-mcp.mcpb",
+      "fileSha256": "067ad51ee680796bf194f5d55a8bd8cfd41986a990642f136d43411c28ec3b0e",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SHOPNEX_URL",
+          "description": "Base URL of your ShopNex instance (e.g. https://shop.example.com)",
+          "format": "string",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "SHOPNEX_API_KEY",
+          "description": "Scoped ShopNex Admin API token (sk_...) from Settings -> API tokens",
+          "format": "string",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "SHOPNEX_READ_ONLY",
+          "description": "Set to 1 or true to hide write tools and restrict to read-only operations",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

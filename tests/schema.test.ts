@@ -1,0 +1,172 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import Ajv2020Import from 'ajv/dist/2020.js'
+import addFormatsImport from 'ajv-formats'
+import { describe, expect, it } from 'vitest'
+import { ALL_TOOL_DEFINITIONS, getEnabledToolDefinitions } from '../src/tools.js'
+
+type AjvConstructor = typeof Ajv2020Import extends { default: infer D } ? D : typeof Ajv2020Import
+type AddFormatsFn = typeof addFormatsImport extends { default: infer D } ? D : typeof addFormatsImport
+
+const Ajv2020 = (
+  typeof (Ajv2020Import as { default?: unknown }).default === 'function'
+    ? (Ajv2020Import as unknown as { default: AjvConstructor }).default
+    : Ajv2020Import
+) as unknown as new (opts?: Record<string, unknown>) => {
+  validateSchema: (schema: unknown) => boolean
+  compile: (schema: unknown) => (data: unknown) => boolean
+  errorsText: (errors?: unknown) => string
+  errors?: unknown
+}
+
+const addFormats = (
+  typeof (addFormatsImport as { default?: unknown }).default === 'function'
+    ? (addFormatsImport as unknown as { default: AddFormatsFn }).default
+    : addFormatsImport
+) as unknown as (ajv: unknown) => void
+
+function createValidator() {
+  const ajv = new Ajv2020({ strict: true, allErrors: true })
+  addFormats(ajv)
+  return ajv
+}
+
+function assertNoBooleanRequiredInTree(node: unknown, path = 'root'): void {
+  if (typeof node !== 'object' || node === null) return
+  const record = node as Record<string, unknown>
+
+  if ('required' in record) {
+    expect(
+      Array.isArray(record.required),
+      `${path}.required must be an array of property names (Anthropic rejects boolean required on properties)`,
+    ).toBe(true)
+    const reqList = record.required as unknown[]
+    const props = (record.properties ?? {}) as Record<string, unknown>
+    for (const key of reqList) {
+      expect(typeof key, `${path}.required entries must be strings`).toBe('string')
+      expect(typeof key === 'string' && key in props, `${path}.required key "${String(key)}" must exist in ${path}.properties`).toBe(
+        true,
+      )
+    }
+    expect(new Set(reqList).size, `${path}.required must not contain duplicate keys`).toBe(reqList.length)
+  }
+
+  for (const [k, value] of Object.entries(record)) {
+    if (Array.isArray(value)) {
+      value.forEach((item, idx) => assertNoBooleanRequiredInTree(item, `${path}.${k}[${idx}]`))
+    } else if (typeof value === 'object' && value !== null) {
+      assertNoBooleanRequiredInTree(value, `${path}.${k}`)
+    }
+  }
+}
+
+describe('Tool JSON Schema 2020-12 & Anthropic API compatibility', () => {
+  const ajv = createValidator()
+
+  it('exposes 6 tools normally and 5 read-only tools when SHOPNEX_READ_ONLY=1', () => {
+    expect(ALL_TOOL_DEFINITIONS.map((d) => d.tool.name)).toEqual([
+      'list_products',
+      'get_product',
+      'update_product_inventory',
+      'list_orders',
+      'list_customers',
+      'shop_analytics',
+    ])
+
+    expect(getEnabledToolDefinitions(true).map((d) => d.tool.name)).toEqual([
+      'list_products',
+      'get_product',
+      'list_orders',
+      'list_customers',
+      'shop_analytics',
+    ])
+  })
+
+  for (const { tool } of ALL_TOOL_DEFINITIONS) {
+    it(`validates "${tool.name}" inputSchema against JSON Schema 2020-12 and Anthropic tool rules`, () => {
+      expect(tool.name).toMatch(/^[a-z0-9_-]{1,64}$/)
+      expect(tool.description && tool.description.length > 20).toBe(true)
+
+      const schema = tool.inputSchema as Record<string, unknown>
+      expect(schema.type).toBe('object')
+      expect(schema.additionalProperties).toBe(false)
+      expect(schema.oneOf).toBeUndefined()
+      expect(schema.anyOf).toBeUndefined()
+      expect(schema.allOf).toBeUndefined()
+      expect(schema.not).toBeUndefined()
+
+      assertNoBooleanRequiredInTree(schema, tool.name)
+
+      const validMeta = ajv.validateSchema(schema)
+      expect(validMeta, `JSON Schema 2020-12 errors for ${tool.name}: ${ajv.errorsText(ajv.errors)}`).toBe(true)
+
+      const validate = ajv.compile(schema)
+      expect(typeof validate).toBe('function')
+      expect(validate({ unexpectedProperty: true })).toBe(false)
+    })
+  }
+
+  it('validates sample payloads with compiled JSON Schema 2020-12 validators', () => {
+    const byName = new Map(ALL_TOOL_DEFINITIONS.map((d) => [d.tool.name, ajv.compile(d.tool.inputSchema)]))
+
+    expect(byName.get('list_products')!({ limit: 10, page: 2, search: 'hoodie' })).toBe(true)
+    expect(byName.get('list_products')!({ limit: 0 })).toBe(false)
+
+    expect(byName.get('get_product')!({ productId: '550e8400-e29b-41d4-a716-446655440000' })).toBe(true)
+    expect(byName.get('get_product')!({})).toBe(false)
+    expect(byName.get('get_product')!({ productId: 'not-a-uuid' })).toBe(false)
+
+    expect(
+      byName.get('update_product_inventory')!({
+        variantId: '550e8400-e29b-41d4-a716-446655440001',
+        inventoryQuantity: 42,
+        confirm: true,
+      }),
+    ).toBe(true)
+    expect(byName.get('update_product_inventory')!({ inventoryQuantity: -1 })).toBe(false)
+
+    expect(
+      byName.get('list_orders')!({
+        limit: 25,
+        financialStatus: 'paid',
+        fulfillmentStatus: 'unfulfilled',
+        cancelled: false,
+      }),
+    ).toBe(true)
+    expect(byName.get('list_orders')!({ financialStatus: 'invalid_status' })).toBe(false)
+
+    expect(byName.get('list_customers')!({ limit: 20, offset: 40, search: 'alice@example.com' })).toBe(true)
+    expect(byName.get('shop_analytics')!({ days: 30, timezone: 'UTC' })).toBe(true)
+    expect(byName.get('shop_analytics')!({ days: 400 })).toBe(false)
+  })
+
+  it('keeps package.json mcpName and server.json aligned for the Official MCP Registry', () => {
+    const pkg = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
+      name: string
+      version: string
+      mcpName: string
+    }
+    const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'server.json'), 'utf8')) as {
+      $schema: string
+      name: string
+      description: string
+      version: string
+      packages: Array<{
+        registryType: string
+        identifier: string
+        fileSha256?: string
+        transport: { type: string }
+      }>
+    }
+
+    expect(pkg.mcpName).toBe('io.github.khoap1220-hue/shopnex-mcp')
+    expect(manifest.name).toBe(pkg.mcpName)
+    expect(manifest.version).toBe(pkg.version)
+    expect(manifest.$schema).toContain('static.modelcontextprotocol.io/schemas/')
+    expect(manifest.description.length).toBeLessThanOrEqual(100)
+    expect(manifest.packages[0]?.registryType).toBe('mcpb')
+    expect(manifest.packages[0]?.identifier).toContain('github.com/khoap1220-hue/shopnex-mcp/releases/download/')
+    expect(manifest.packages[0]?.fileSha256).toMatch(/^[0-9a-f]{64}$/)
+    expect(manifest.packages[0]?.transport.type).toBe('stdio')
+  })
+})

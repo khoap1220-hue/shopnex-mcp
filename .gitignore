@@ -1,0 +1,10 @@
+node_modules/
+coverage/
+*.tsbuildinfo
+*.tgz
+*.mcpb
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
