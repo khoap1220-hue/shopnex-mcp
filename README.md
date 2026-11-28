@@ -1,5 +1,8 @@
 # shopnex-mcp
 
+[![khoap1220-hue/shopnex-mcp MCP server](https://glama.ai/mcp/servers/khoap1220-hue/shopnex-mcp/badges/score.svg)](https://glama.ai/mcp/servers/khoap1220-hue/shopnex-mcp)
+[![MCPRush Grade-A](https://img.shields.io/badge/MCPRush-Grade--A%20Profile-2563eb)](https://mcprush.com/khoap1220-hue)
+
 Model Context Protocol (MCP) server for [ShopNex](https://github.com/shopnex-ai/shopnex) stores. Connect Claude Desktop, Cursor, Cline / VS Code, Windsurf, or n8n to your ShopNex Admin REST API (`/api/v1/admin/*`) using a scoped `sk_…` API token.
 
 Built on the official `@modelcontextprotocol/sdk` stdio transport with JSON Schema 2020-12 validated tool definitions, pagination from day one, dashboard analytics, preview-first inventory writes, and an optional read-only lock (`SHOPNEX_READ_ONLY=1`).
@@ -145,3 +148,10 @@ npm test
 ## License
 
 MIT © 2026 [Khoa Phan](https://khoaphan.dev/services/?ref=gh-shopnex-mcp)
+
+---
+
+## Custom Enterprise MCP & Webhook Engineering
+Need a production-hardened MCP server (OAuth 2.1, tenant scoping, annotation mutation guards, Official Registry `server.json` + Glama Grade-A) or replay-safe Stripe/HubSpot/n8n webhook integration?
+- **48h Fixed Starter Slice:** $145 via 0%-fee [Contra Escrow](https://contra.com/khoa_phan_abmwtndn) (100% async — written spec, tested GitHub PR & 2-min walkthrough)
+- **Portfolio & Services:** [khoaphan.dev/services](https://khoaphan.dev/services/?ref=mcp-readme)
