@@ -56,7 +56,7 @@ In your ShopNex Admin (**Settings → API tokens**), create a token (`sk_…`) w
 
 ## 1-Click Install & Client Configuration
 
-> **1-Click Claude Desktop Bundle (`.mcpb`):** Download [`shopnex-mcp.mcpb`](https://github.com/khoap1220-hue/shopnex-mcp/releases/download/v0.1.0/shopnex-mcp.mcpb) and double-click to install in Claude Desktop, or use zero-install `npx` below.
+> **1-Click Claude Desktop Bundle (`.mcpb`):** Download [`shopnex-mcp.mcpb`](https://github.com/khoap1220-hue/shopnex-mcp/releases/latest/download/shopnex-mcp.mcpb) and double-click to install in Claude Desktop, or use zero-install `npx` below.
 
 ### Claude Desktop (`claude_desktop_config.json`)
 
@@ -65,7 +65,7 @@ In your ShopNex Admin (**Settings → API tokens**), create a token (`sk_…`) w
   "mcpServers": {
     "shopnex": {
       "command": "npx",
-      "args": ["-y", "github:khoap1220-hue/shopnex-mcp"],
+      "args": ["-y", "https://github.com/khoap1220-hue/shopnex-mcp/releases/latest/download/khoaphan1220-shopnex-mcp-0.1.2.tgz"],
       "env": {
         "SHOPNEX_URL": "https://shop.example.com",
         "SHOPNEX_API_KEY": "sk_your_token_here"
@@ -82,7 +82,7 @@ In your ShopNex Admin (**Settings → API tokens**), create a token (`sk_…`) w
   "mcpServers": {
     "shopnex": {
       "command": "npx",
-      "args": ["-y", "github:khoap1220-hue/shopnex-mcp"],
+      "args": ["-y", "https://github.com/khoap1220-hue/shopnex-mcp/releases/latest/download/khoaphan1220-shopnex-mcp-0.1.2.tgz"],
       "env": {
         "SHOPNEX_URL": "https://shop.example.com",
         "SHOPNEX_API_KEY": "sk_your_token_here"
@@ -100,7 +100,7 @@ In your ShopNex Admin (**Settings → API tokens**), create a token (`sk_…`) w
     "shopnex": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "github:khoap1220-hue/shopnex-mcp"],
+      "args": ["-y", "https://github.com/khoap1220-hue/shopnex-mcp/releases/latest/download/khoaphan1220-shopnex-mcp-0.1.2.tgz"],
       "env": {
         "SHOPNEX_URL": "https://shop.example.com",
         "SHOPNEX_API_KEY": "sk_your_token_here"
@@ -117,7 +117,7 @@ In your ShopNex Admin (**Settings → API tokens**), create a token (`sk_…`) w
   "mcpServers": {
     "shopnex": {
       "command": "npx",
-      "args": ["-y", "github:khoap1220-hue/shopnex-mcp"],
+      "args": ["-y", "https://github.com/khoap1220-hue/shopnex-mcp/releases/latest/download/khoaphan1220-shopnex-mcp-0.1.2.tgz"],
       "env": {
         "SHOPNEX_URL": "https://shop.example.com",
         "SHOPNEX_API_KEY": "sk_your_token_here"
