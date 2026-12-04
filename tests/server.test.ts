@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -5,7 +6,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ShopNexClient } from '../src/client.js'
-import { loadConfigFromEnv, normalizeApiBaseUrl, normalizeApiKey, redactToken } from '../src/config.js'
+import {
+  isUnexpandedTemplate,
+  loadConfigFromEnv,
+  normalizeApiBaseUrl,
+  normalizeApiKey,
+  redactToken,
+  sanitizeEnvValue,
+} from '../src/config.js'
 import { dispatchToolCall } from '../src/tools.js'
 import { formatMoneyCents } from '../src/types.js'
 
@@ -586,5 +594,125 @@ describe('ShopNex MCP Server — Config, REST Client, Pagination, Safety Gates &
     } finally {
       await mcpClient.close()
     }
+  })
+
+  it('sanitizes unexpanded ${user_config.*} templates and completes 0-env stdio tools/list in <100ms', async () => {
+    expect(isUnexpandedTemplate('${user_config.shopnex_url}')).toBe(true)
+    expect(isUnexpandedTemplate('${SHOPNEX_URL}')).toBe(true)
+    expect(sanitizeEnvValue('${user_config.shopnex_api_key}')).toBeUndefined()
+    expect(normalizeApiBaseUrl('${user_config.shopnex_url}')).toBe('http://127.0.0.1:3000/api/v1')
+    expect(normalizeApiBaseUrl(undefined)).toBe('http://127.0.0.1:3000/api/v1')
+    expect(normalizeApiKey('${user_config.shopnex_api_key}', { allowMissing: true })).toBe('')
+
+    const lazyCfg = loadConfigFromEnv(
+      {
+        SHOPNEX_URL: '${user_config.shopnex_url}',
+        SHOPNEX_API_KEY: '${user_config.shopnex_api_key}',
+        SHOPNEX_READ_ONLY: '${user_config.shopnex_read_only}',
+      },
+      { allowMissingApiKey: true },
+    )
+    expect(lazyCfg.apiBaseUrl).toBe('http://127.0.0.1:3000/api/v1')
+    expect(lazyCfg.apiKey).toBe('')
+
+    const lazyClient = new ShopNexClient(lazyCfg)
+    const lazyErr = await dispatchToolCall(lazyClient, false, 'list_products', {})
+    expect(lazyErr.isError).toBe(true)
+    expect(lazyErr.content[0]?.text).toContain('Configuration required: set SHOPNEX_API_KEY')
+
+    const cliEntry = resolve(process.cwd(), 'dist', 'cli.js')
+    expect(existsSync(cliEntry)).toBe(true)
+
+    async function probeStdioToolsList(extraEnv: Record<string, string>): Promise<{ tools: string[]; rpcMs: number }> {
+      const cleanEnv: Record<string, string> = {}
+      for (const key of ['PATH', 'Path', 'SystemRoot', 'HOME', 'USERPROFILE', 'TMP', 'TEMP']) {
+        const val = process.env[key]
+        if (val !== undefined) cleanEnv[key] = val
+      }
+
+      const child = spawn(process.execPath, [cliEntry], {
+        env: { ...cleanEnv, ...extraEnv },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+
+      return await new Promise((resolveProbe, rejectProbe) => {
+        let stdoutBuf = ''
+        let stderrBuf = ''
+        let rpcStartMs = 0
+
+        const timer = setTimeout(() => {
+          child.kill()
+          rejectProbe(new Error(`Timed out waiting for stdio tools/list: ${stderrBuf}`))
+        }, 5000)
+
+        child.stderr.on('data', (chunk: Buffer) => {
+          stderrBuf += chunk.toString('utf8')
+        })
+
+        child.on('error', (err) => {
+          clearTimeout(timer)
+          rejectProbe(err)
+        })
+
+        child.on('exit', (code) => {
+          if (code !== null && code !== 0) {
+            clearTimeout(timer)
+            rejectProbe(new Error(`CLI exited with ${code}: ${stderrBuf}`))
+          }
+        })
+
+        child.stdout.on('data', (chunk: Buffer) => {
+          stdoutBuf += chunk.toString('utf8')
+          const lines = stdoutBuf.split('\n')
+          stdoutBuf = lines.pop() ?? ''
+
+          for (const line of lines) {
+            const trimmed = line.trim()
+            if (!trimmed) continue
+            const msg = JSON.parse(trimmed) as { id?: number; result?: { tools?: Array<{ name: string }> } }
+            if (msg.id === 0) {
+              rpcStartMs = performance.now()
+              child.stdin.write(
+                `${JSON.stringify({
+                  jsonrpc: '2.0',
+                  id: 1,
+                  method: 'initialize',
+                  params: {
+                    protocolVersion: '2024-11-05',
+                    capabilities: {},
+                    clientInfo: { name: 'zero-env-probe', version: '0.1.1' },
+                  },
+                })}\n` +
+                  `${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n` +
+                  `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`,
+              )
+            } else if (msg.id === 2) {
+              const rpcMs = performance.now() - rpcStartMs
+              clearTimeout(timer)
+              child.stdin.end()
+              child.kill()
+              resolveProbe({
+                tools: (msg.result?.tools ?? []).map((t) => t.name),
+                rpcMs,
+              })
+              return
+            }
+          }
+        })
+
+        child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'ping' })}\n`)
+      })
+    }
+
+    const zeroEnv = await probeStdioToolsList({})
+    expect(zeroEnv.tools).toHaveLength(6)
+    expect(zeroEnv.rpcMs).toBeLessThan(100)
+
+    const unexpandedEnv = await probeStdioToolsList({
+      SHOPNEX_URL: '${user_config.shopnex_url}',
+      SHOPNEX_API_KEY: '${user_config.shopnex_api_key}',
+    })
+    expect(unexpandedEnv.tools).toHaveLength(6)
+    expect(unexpandedEnv.rpcMs).toBeLessThan(100)
   })
 })

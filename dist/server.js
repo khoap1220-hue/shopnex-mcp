@@ -3,7 +3,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { ShopNexClient } from './client.js';
 import { dispatchToolCall, getEnabledToolDefinitions } from './tools.js';
 export const SERVER_NAME = 'shopnex-mcp';
-export const SERVER_VERSION = '0.1.0';
+export const SERVER_VERSION = '0.1.1';
 export function createShopNexServer(options) {
     const client = options.client ?? new ShopNexClient(options.config);
     const enabledTools = getEnabledToolDefinitions(options.config.readOnly);

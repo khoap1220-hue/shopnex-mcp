@@ -510,6 +510,7 @@ export async function dispatchToolCall(client, readOnly, name, rawArgs) {
         return errResult(`Tool "${name}" is disabled because SHOPNEX_READ_ONLY is enabled. Unset SHOPNEX_READ_ONLY to allow write operations.`);
     }
     try {
+        client.assertConfigured();
         return await definition.execute(client, rawArgs ?? {});
     }
     catch (error) {

@@ -72,6 +72,17 @@ export class ShopNexClient {
     this.fetchImpl = fetchImpl
   }
 
+  public assertConfigured(): void {
+    if (!this.config.apiKey) {
+      throw new ShopNexApiError({
+        status: 401,
+        code: 'CONFIG_REQUIRED',
+        message:
+          'Configuration required: set SHOPNEX_API_KEY in your MCP client config (ShopNex Admin -> Settings -> API tokens).',
+      })
+    }
+  }
+
   public async getShop(): Promise<ShopInfo> {
     return this.request<ShopInfo>('GET', '/admin/shop')
   }
@@ -131,13 +142,14 @@ export class ShopNexClient {
     routePath: string,
     options?: { query?: URLSearchParams; body?: unknown },
   ): Promise<T> {
+    this.assertConfigured()
     const qs = options?.query?.toString()
     const url = `${this.config.apiBaseUrl}${routePath}${qs ? `?${qs}` : ''}`
 
     const headers: Record<string, string> = {
       Accept: 'application/json',
       Authorization: `Bearer ${this.config.apiKey}`,
-      'User-Agent': 'shopnex-mcp/0.1.0',
+      'User-Agent': 'shopnex-mcp/0.1.1',
     }
     if (options?.body !== undefined) {
       headers['Content-Type'] = 'application/json'

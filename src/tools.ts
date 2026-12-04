@@ -607,6 +607,7 @@ export async function dispatchToolCall(
   }
 
   try {
+    client.assertConfigured()
     return await definition.execute(client, rawArgs ?? {})
   } catch (error) {
     if (error instanceof z.ZodError) {

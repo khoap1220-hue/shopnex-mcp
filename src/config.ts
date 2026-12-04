@@ -10,6 +10,25 @@ export interface ShopNexConfig {
 }
 
 const TRUTHY_FLAGS = new Set(['1', 'true', 'yes', 'on'])
+const UNEXPANDED_TEMPLATE_REGEX = /^\$\{.*\}$/
+
+export const DEFAULT_SHOPNEX_URL = 'http://127.0.0.1:3000'
+
+export interface LoadShopNexConfigOptions {
+  allowMissingApiKey?: boolean
+}
+
+export function isUnexpandedTemplate(rawValue: string): boolean {
+  const trimmed = rawValue.trim()
+  return UNEXPANDED_TEMPLATE_REGEX.test(trimmed) || trimmed.includes('${user_config.')
+}
+
+export function sanitizeEnvValue(rawValue: string | undefined): string | undefined {
+  if (rawValue === undefined) return undefined
+  const trimmed = rawValue.trim()
+  if (!trimmed || isUnexpandedTemplate(trimmed)) return undefined
+  return trimmed
+}
 
 export function redactToken(rawToken: string): string {
   const trimmed = rawToken.trim()
@@ -20,13 +39,11 @@ export function redactToken(rawToken: string): string {
 /**
  * Normalizes a user-supplied `SHOPNEX_URL` into the exact `/api/v1` REST base URL.
  * Accepts `https://shop.example.com`, `https://shop.example.com/`, `https://shop.example.com/api`,
- * or `https://shop.example.com/api/v1`.
+ * or `https://shop.example.com/api/v1`. Defaults cleanly to `http://127.0.0.1:3000/api/v1` when unset
+ * or set to an unexpanded `${user_config.*}` placeholder.
  */
-export function normalizeApiBaseUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim()
-  if (!trimmed) {
-    throw new Error('SHOPNEX_URL is required (for example: https://shop.example.com or http://localhost:3000)')
-  }
+export function normalizeApiBaseUrl(rawUrl: string | undefined): string {
+  const trimmed = sanitizeEnvValue(rawUrl) ?? DEFAULT_SHOPNEX_URL
 
   let parsed: URL
   try {
@@ -56,9 +73,15 @@ export function normalizeApiBaseUrl(rawUrl: string): string {
   return `${parsed.origin}${apiPath}`
 }
 
-export function normalizeApiKey(rawKey: string): string {
-  const stripped = rawKey.trim().replace(/^Bearer\s+/i, '').trim()
-  if (!stripped) {
+export function normalizeApiKey(
+  rawKey: string | undefined,
+  options: { allowMissing?: boolean } = {},
+): string {
+  const stripped = (rawKey ?? '').trim().replace(/^Bearer\s+/i, '').trim()
+  if (!stripped || isUnexpandedTemplate(stripped)) {
+    if (options.allowMissing) {
+      return ''
+    }
     throw new Error(
       'SHOPNEX_API_KEY is required. Create a scoped sk_... token in ShopNex Admin -> Settings -> API tokens.',
     )
@@ -70,18 +93,25 @@ export function normalizeApiKey(rawKey: string): string {
 }
 
 export function parseReadOnlyFlag(rawValue: string | undefined): boolean {
-  if (!rawValue) return false
-  return TRUTHY_FLAGS.has(rawValue.trim().toLowerCase())
+  const cleaned = sanitizeEnvValue(rawValue)
+  if (!cleaned) return false
+  return TRUTHY_FLAGS.has(cleaned.toLowerCase())
 }
 
-export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): ShopNexConfig {
-  const apiBaseUrl = normalizeApiBaseUrl(env.SHOPNEX_URL ?? '')
-  const apiKey = normalizeApiKey(env.SHOPNEX_API_KEY ?? '')
+export function loadConfigFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  options: LoadShopNexConfigOptions = {},
+): ShopNexConfig {
+  const apiBaseUrl = normalizeApiBaseUrl(env.SHOPNEX_URL)
+  const apiKey = normalizeApiKey(env.SHOPNEX_API_KEY, {
+    allowMissing: options.allowMissingApiKey,
+  })
   const readOnly = parseReadOnlyFlag(env.SHOPNEX_READ_ONLY)
 
   let timeoutMs = 15_000
-  if (env.SHOPNEX_TIMEOUT_MS !== undefined && env.SHOPNEX_TIMEOUT_MS.trim() !== '') {
-    const parsedTimeout = Number(env.SHOPNEX_TIMEOUT_MS)
+  const cleanedTimeout = sanitizeEnvValue(env.SHOPNEX_TIMEOUT_MS)
+  if (cleanedTimeout !== undefined) {
+    const parsedTimeout = Number(cleanedTimeout)
     if (!Number.isInteger(parsedTimeout) || parsedTimeout < 1_000 || parsedTimeout > 120_000) {
       throw new Error('SHOPNEX_TIMEOUT_MS must be an integer between 1000 and 120000')
     }

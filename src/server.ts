@@ -5,7 +5,7 @@ import type { ShopNexConfig } from './config.js'
 import { dispatchToolCall, getEnabledToolDefinitions } from './tools.js'
 
 export const SERVER_NAME = 'shopnex-mcp'
-export const SERVER_VERSION = '0.1.0'
+export const SERVER_VERSION = '0.1.1'
 
 export interface CreateServerOptions {
   config: ShopNexConfig

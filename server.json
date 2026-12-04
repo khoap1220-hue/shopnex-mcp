@@ -3,7 +3,7 @@
   "name": "io.github.khoap1220-hue/shopnex-mcp",
   "title": "ShopNex E-Commerce Admin MCP Server",
   "description": "Manage ShopNex products, inventory, orders, customers, and analytics via the Admin API.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://khoaphan.dev/services/?ref=mcp-registry-shopnex",
   "repository": {
     "url": "https://github.com/khoap1220-hue/shopnex-mcp",
@@ -12,24 +12,24 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/khoap1220-hue/shopnex-mcp/releases/download/v0.1.0/shopnex-mcp.mcpb",
-      "fileSha256": "067ad51ee680796bf194f5d55a8bd8cfd41986a990642f136d43411c28ec3b0e",
+      "identifier": "https://github.com/khoap1220-hue/shopnex-mcp/releases/download/v0.1.1/shopnex-mcp.mcpb",
+      "fileSha256": "acb076272fcf063050d39cbf84a1b688fb3349c0a2e3c33f7a4a5c2dee47408f",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "SHOPNEX_URL",
-          "description": "Base URL of your ShopNex instance (e.g. https://shop.example.com)",
+          "description": "Base URL of your ShopNex instance (defaults to http://127.0.0.1:3000)",
           "format": "string",
-          "isRequired": true,
+          "isRequired": false,
           "isSecret": false
         },
         {
           "name": "SHOPNEX_API_KEY",
           "description": "Scoped ShopNex Admin API token (sk_...) from Settings -> API tokens",
           "format": "string",
-          "isRequired": true,
+          "isRequired": false,
           "isSecret": true
         },
         {

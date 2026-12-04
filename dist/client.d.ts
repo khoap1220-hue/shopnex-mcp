@@ -45,6 +45,7 @@ export declare class ShopNexClient {
     private readonly config;
     private readonly fetchImpl;
     constructor(config: ShopNexConfig, fetchImpl?: FetchLike);
+    assertConfigured(): void;
     getShop(): Promise<ShopInfo>;
     listProducts(params: ListProductsParams): Promise<ApiListResponse<ProductDetail>>;
     getProduct(productId: string): Promise<ProductDetail>;

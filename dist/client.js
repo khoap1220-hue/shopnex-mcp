@@ -18,6 +18,15 @@ export class ShopNexClient {
         this.config = config;
         this.fetchImpl = fetchImpl;
     }
+    assertConfigured() {
+        if (!this.config.apiKey) {
+            throw new ShopNexApiError({
+                status: 401,
+                code: 'CONFIG_REQUIRED',
+                message: 'Configuration required: set SHOPNEX_API_KEY in your MCP client config (ShopNex Admin -> Settings -> API tokens).',
+            });
+        }
+    }
     async getShop() {
         return this.request('GET', '/admin/shop');
     }
@@ -73,12 +82,13 @@ export class ShopNexClient {
         return this.request('GET', '/admin/analytics/overview', { query });
     }
     async request(method, routePath, options) {
+        this.assertConfigured();
         const qs = options?.query?.toString();
         const url = `${this.config.apiBaseUrl}${routePath}${qs ? `?${qs}` : ''}`;
         const headers = {
             Accept: 'application/json',
             Authorization: `Bearer ${this.config.apiKey}`,
-            'User-Agent': 'shopnex-mcp/0.1.0',
+            'User-Agent': 'shopnex-mcp/0.1.1',
         };
         if (options?.body !== undefined) {
             headers['Content-Type'] = 'application/json';
