@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ShopNexClient } from '../src/client.js'
 import {
@@ -14,6 +15,7 @@ import {
   redactToken,
   sanitizeEnvValue,
 } from '../src/config.js'
+import { createShopNexServer, PACKAGE_VERSION, SERVER_VERSION } from '../src/index.js'
 import { dispatchToolCall } from '../src/tools.js'
 import { formatMoneyCents } from '../src/types.js'
 
@@ -714,5 +716,91 @@ describe('ShopNex MCP Server — Config, REST Client, Pagination, Safety Gates &
     })
     expect(unexpandedEnv.tools).toHaveLength(6)
     expect(unexpandedEnv.rpcMs).toBeLessThan(100)
+  })
+
+  it('serves MCP slash-prompts (prompts/list + prompts/get + validation) over both InMemory and stdio', async () => {
+    expect(SERVER_VERSION).toBe('0.1.2')
+    expect(PACKAGE_VERSION).toBe('0.1.2')
+
+    const server = createShopNexServer({
+      config: loadConfigFromEnv(
+        {
+          SHOPNEX_URL: '${user_config.shopnex_url}',
+          SHOPNEX_API_KEY: '${user_config.shopnex_api_key}',
+        },
+        { allowMissingApiKey: true },
+      ),
+    })
+    const memClient = new Client({ name: 'shopnex-prompt-test', version: '0.1.2' })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await Promise.all([server.connect(serverTransport), memClient.connect(clientTransport)])
+
+    try {
+      const listedPrompts = await memClient.listPrompts()
+      expect(listedPrompts.prompts.map((p) => p.name)).toEqual([
+        'daily-order-and-inventory-audit',
+        'flag-low-stock-skus',
+      ])
+
+      const auditPrompt = await memClient.getPrompt({
+        name: 'daily-order-and-inventory-audit',
+        arguments: { days: '14', timezone: 'Europe/Berlin' },
+      })
+      const auditText =
+        auditPrompt.messages[0]?.content.type === 'text' ? auditPrompt.messages[0].content.text : ''
+      expect(auditText).toContain('shop_analytics')
+      expect(auditText).toContain('Europe/Berlin')
+
+      const lowStockPrompt = await memClient.getPrompt({
+        name: 'flag-low-stock-skus',
+        arguments: { threshold: '8', search: 'linen' },
+      })
+      const lowStockText =
+        lowStockPrompt.messages[0]?.content.type === 'text' ? lowStockPrompt.messages[0].content.text : ''
+      expect(lowStockText).toContain('inventoryQuantity < 8')
+      expect(lowStockText).toContain('search="linen"')
+
+      await expect(
+        memClient.getPrompt({
+          name: 'flag-low-stock-skus',
+          arguments: { threshold: '-5' },
+        }),
+      ).rejects.toThrow(/threshold/i)
+
+      await expect(
+        memClient.getPrompt({
+          name: 'unknown-prompt',
+          arguments: {},
+        }),
+      ).rejects.toThrow(/Unknown prompt/i)
+    } finally {
+      await memClient.close()
+      await server.close()
+    }
+
+    const cliEntry = resolve(process.cwd(), 'dist', 'cli.js')
+    const stdioTransport = new StdioClientTransport({
+      command: process.execPath,
+      args: [cliEntry],
+      env: {
+        ...(process.env as Record<string, string>),
+        SHOPNEX_URL: '${user_config.shopnex_url}',
+        SHOPNEX_API_KEY: '${user_config.shopnex_api_key}',
+      },
+      stderr: 'pipe',
+    })
+    const stdioClient = new Client({ name: 'shopnex-stdio-prompt-test', version: '0.1.2' })
+    await stdioClient.connect(stdioTransport)
+    try {
+      const stdioPrompts = await stdioClient.listPrompts()
+      expect(stdioPrompts.prompts.map((p) => p.name)).toEqual([
+        'daily-order-and-inventory-audit',
+        'flag-low-stock-skus',
+      ])
+      const stdioAudit = await stdioClient.getPrompt({ name: 'daily-order-and-inventory-audit' })
+      expect(stdioAudit.messages).toHaveLength(1)
+    } finally {
+      await stdioClient.close()
+    }
   })
 })

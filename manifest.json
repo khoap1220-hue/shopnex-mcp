@@ -1,0 +1,107 @@
+{
+  "manifest_version": "0.3",
+  "name": "shopnex-mcp",
+  "display_name": "ShopNex MCP Server",
+  "version": "0.1.2",
+  "description": "Manage ShopNex products, inventory, orders, customers, and analytics via the Admin API",
+  "author": {
+    "name": "Khoa Phan",
+    "email": "khoa@khoaphan.dev",
+    "url": "https://khoaphan.dev/services/?ref=mcp-registry-shopnex"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/khoap1220-hue/shopnex-mcp.git"
+  },
+  "homepage": "https://khoaphan.dev/services/?ref=mcp-registry-shopnex",
+  "support": "https://github.com/khoap1220-hue/shopnex-mcp/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "bundle.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/bundle.mjs"
+      ],
+      "env": {
+        "SHOPNEX_URL": "${user_config.shopnex_url}",
+        "SHOPNEX_API_KEY": "${user_config.shopnex_api_key}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "list_products",
+      "description": "List products in the ShopNex catalog with pagination (?limit=&offset= or page), optional search query, and customField filters. Requires read_products scope."
+    },
+    {
+      "name": "get_product",
+      "description": "Fetch full details of a single ShopNex product by UUID, including options, variant IDs, SKUs, integer priceCents, inventory quantities, images, and collections. Requires read_products scope."
+    },
+    {
+      "name": "update_product_inventory",
+      "description": "Update stock quantity (and optional integer priceCents or SKU) on a ShopNex variant via PATCH /api/v1/admin/variants/{variantId}. Provide variantId, or productId for a single-variant product. Defaults to confirm=false (dry-run preview); pass confirm=true to apply the change. Requires write_products scope."
+    },
+    {
+      "name": "list_orders",
+      "description": "List ShopNex orders with pagination (?limit=&offset= or page) and optional filters for financialStatus, fulfillmentStatus, cancelled state, customerId, or search (#1001, email, customer name). Requires read_orders scope."
+    },
+    {
+      "name": "list_customers",
+      "description": "List ShopNex customers with pagination (?limit=&offset= or page) and optional search across email, name, or phone. Requires read_customers scope."
+    },
+    {
+      "name": "shop_analytics",
+      "description": "Retrieve ShopNex store analytics overview (/api/v1/admin/analytics/overview): sales, order count, average order value, returning customer rate vs. the previous period, daily series, top 5 products, and unfulfilled/unpaid attention queues. Requires read_orders scope."
+    }
+  ],
+  "prompts": [
+    {
+      "name": "daily-order-and-inventory-audit",
+      "description": "Run a daily ShopNex store operations audit covering revenue analytics, paid unfulfilled orders, and variant stock health.",
+      "arguments": [
+        "days",
+        "timezone"
+      ],
+      "text": "Run shop_analytics for ${arguments.days} days in timezone ${arguments.timezone}, list paid unfulfilled orders via list_orders (financialStatus='paid', fulfillmentStatus='unfulfilled', cancelled=false), check catalog stock via list_products, and summarize fulfillment bottlenecks."
+    },
+    {
+      "name": "flag-low-stock-skus",
+      "description": "Scan the ShopNex product catalog for variants below a reorder threshold and prepare safe dry-run restock previews.",
+      "arguments": [
+        "threshold",
+        "search"
+      ],
+      "text": "Paginate through list_products (search=${arguments.search}), flag variants with inventoryQuantity below ${arguments.threshold}, inspect multi-variant items with get_product, and prepare dry-run restock previews via update_product_inventory (confirm=false)."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "user_config": {
+    "shopnex_url": {
+      "type": "string",
+      "title": "ShopNex Base URL",
+      "description": "Base URL of your ShopNex store (defaults to http://127.0.0.1:3000)",
+      "default": "http://127.0.0.1:3000",
+      "required": false,
+      "sensitive": false
+    },
+    "shopnex_api_key": {
+      "type": "string",
+      "title": "ShopNex Admin API Token",
+      "description": "Scoped ShopNex Admin API token (sk_...) from Settings -> API tokens",
+      "required": false,
+      "sensitive": true
+    }
+  }
+}

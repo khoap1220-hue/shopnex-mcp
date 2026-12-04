@@ -3,17 +3,26 @@
   "name": "io.github.khoap1220-hue/shopnex-mcp",
   "title": "ShopNex E-Commerce Admin MCP Server",
   "description": "Manage ShopNex products, inventory, orders, customers, and analytics via the Admin API.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "websiteUrl": "https://khoaphan.dev/services/?ref=mcp-registry-shopnex",
   "repository": {
     "url": "https://github.com/khoap1220-hue/shopnex-mcp",
     "source": "github"
   },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/khoap1220-hue/shopnex-mcp/main/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "256x256"
+      ]
+    }
+  ],
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/khoap1220-hue/shopnex-mcp/releases/download/v0.1.1/shopnex-mcp.mcpb",
-      "fileSha256": "acb076272fcf063050d39cbf84a1b688fb3349c0a2e3c33f7a4a5c2dee47408f",
+      "identifier": "https://github.com/khoap1220-hue/shopnex-mcp/releases/download/v0.1.2/shopnex-mcp.mcpb",
+      "fileSha256": "f25007ccffed7e72d531d71dd0c0eea65573a6b1abacb94c247895f8f995e2fc",
       "transport": {
         "type": "stdio"
       },

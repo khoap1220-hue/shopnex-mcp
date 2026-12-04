@@ -2,9 +2,12 @@
 import { loadConfigFromEnv, type ShopNexConfig } from './config.js'
 import {
   getEnabledStaticTools,
+  getShopNexPromptResult,
   LATEST_PROTOCOL_VERSION,
   SERVER_NAME,
   SERVER_VERSION,
+  SHOPNEX_PROMPT_DEFINITIONS,
+  ShopNexPromptError,
   SUPPORTED_PROTOCOL_VERSIONS,
 } from './tool-schemas.js'
 
@@ -91,7 +94,7 @@ async function main(): Promise<void> {
         id: msg.id,
         result: {
           protocolVersion,
-          capabilities: { tools: {} },
+          capabilities: { tools: {}, prompts: {} },
           serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
         },
       })
@@ -104,6 +107,36 @@ async function main(): Promise<void> {
         id: msg.id,
         result: { tools: enabledTools },
       })
+      return
+    }
+
+    if (method === 'prompts/list') {
+      writeJsonRpc({
+        jsonrpc: '2.0',
+        id: msg.id,
+        result: { prompts: SHOPNEX_PROMPT_DEFINITIONS },
+      })
+      return
+    }
+
+    if (method === 'prompts/get') {
+      const promptName = typeof msg.params?.name === 'string' ? msg.params.name : ''
+      const rawArgs =
+        typeof msg.params?.arguments === 'object' && msg.params.arguments !== null
+          ? (msg.params.arguments as Record<string, unknown>)
+          : undefined
+      try {
+        const result = getShopNexPromptResult(promptName, rawArgs)
+        writeJsonRpc({ jsonrpc: '2.0', id: msg.id, result })
+      } catch (error) {
+        const code = error instanceof ShopNexPromptError ? -32602 : -32603
+        const detail = error instanceof Error ? error.message : String(error)
+        writeJsonRpc({
+          jsonrpc: '2.0',
+          id: msg.id,
+          error: { code, message: detail },
+        })
+      }
       return
     }
 
