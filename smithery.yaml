@@ -1,0 +1,34 @@
+# Smithery configuration file: https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      shopnexUrl:
+        type: string
+        default: http://127.0.0.1:3000
+        description: Base URL of your ShopNex store.
+      shopnexApiKey:
+        type: string
+        description: Scoped ShopNex Admin API token (sk_...) from Settings -> API tokens.
+      shopnexReadOnly:
+        type: boolean
+        default: false
+        description: When true, disables mutating inventory tools and enforces read-only access.
+    required: []
+  commandFunction: |-
+    (config) => {
+      const env = {
+        SHOPNEX_URL: (config && config.shopnexUrl) || 'http://127.0.0.1:3000'
+      };
+      if (config && config.shopnexApiKey) env.SHOPNEX_API_KEY = config.shopnexApiKey;
+      if (config && config.shopnexReadOnly) env.SHOPNEX_READ_ONLY = '1';
+      return {
+        command: 'npx',
+        args: ['-y', '@khoaphan1220/shopnex-mcp'],
+        env
+      };
+    }
+  exampleConfig:
+    shopnexUrl: http://127.0.0.1:3000
+    shopnexReadOnly: false
